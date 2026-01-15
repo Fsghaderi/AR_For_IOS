@@ -49,6 +49,34 @@ struct ContentView: View {
                         .padding(.top, 10)
                 }
             }
+
+            // Drag from UI overlay
+            if sessionManager.isDraggingFromUI {
+                VStack {
+                    Spacer()
+                        .frame(height: 100)
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 8) {
+                            Image(systemName: sessionManager.draggedModelType?.iconName ?? "cube.fill")
+                                .font(.system(size: 40))
+                                .foregroundColor(.white)
+                            Text("Tap to place \(sessionManager.draggedModelType?.displayName ?? "model")")
+                                .font(.subheadline)
+                                .foregroundColor(.white)
+                        }
+                        .padding()
+                        .background(
+                            RoundedRectangle(cornerRadius: 16)
+                                .fill(Color.orange.opacity(0.9))
+                        )
+                        .shadow(radius: 10)
+                        Spacer()
+                    }
+                    Spacer()
+                }
+                .transition(.opacity)
+            }
         }
         .onChange(of: sessionManager.placedModels.count) { oldValue, newValue in
             if newValue > 0 {
@@ -122,6 +150,8 @@ struct ARViewContainer: UIViewRepresentable {
         var arView: ARView?
         var draggedEntity: ModelEntity?
         var dragStartPosition: SIMD3<Float>?
+        var draggedModels: [PlacedARModel] = []
+        var dragStartPositions: [UUID: SIMD3<Float>] = [:]
 
         init(sessionManager: ARSessionManager) {
             self.sessionManager = sessionManager
@@ -132,31 +162,58 @@ struct ARViewContainer: UIViewRepresentable {
 
             let location = gesture.location(in: arView)
 
-            // First, check if we tapped on an existing entity
-            if let hitEntity = arView.entity(at: location) {
-                // Find the model entity (might be a child)
-                if let modelEntity = findModelEntity(from: hitEntity) {
-                    Task { @MainActor in
-                        if let model = findModel(for: modelEntity) {
-                            sessionManager.selectModel(model)
+            Task { @MainActor in
+                // Handle drag-from-UI mode - place and exit mode
+                if sessionManager.isDraggingFromUI {
+                    let results = arView.raycast(from: location, allowing: .estimatedPlane, alignment: .horizontal)
+
+                    if let firstResult = results.first {
+                        let position = simd_make_float3(firstResult.worldTransform.columns.3)
+
+                        if let anchor = sceneAnchor {
+                            let localPosition = anchor.convert(position: position, from: nil)
+
+                            await addNewModel(at: localPosition)
+                            sessionManager.isDraggingFromUI = false
+                            sessionManager.draggedModelType = nil
                         }
                     }
                     return
                 }
-            }
 
-            // If no entity was tapped, try to place a new model
-            let results = arView.raycast(from: location, allowing: .estimatedPlane, alignment: .horizontal)
+                // First, check if we tapped on an existing entity
+                if let hitEntity = arView.entity(at: location) {
+                    // Find the model entity (might be a child)
+                    if let modelEntity = findModelEntity(from: hitEntity) {
+                        if let model = findModel(for: modelEntity) {
+                            if sessionManager.multiSelectMode {
+                                // In multi-select mode, toggle selection
+                                sessionManager.toggleModelSelection(model)
+                            } else {
+                                // Normal mode, select single model
+                                sessionManager.selectModel(model)
+                            }
+                        }
+                        return
+                    }
+                }
 
-            if let firstResult = results.first {
-                let position = simd_make_float3(firstResult.worldTransform.columns.3)
+                // If no entity was tapped, try to place a new model
+                let results = arView.raycast(from: location, allowing: .estimatedPlane, alignment: .horizontal)
 
-                // Convert to local space relative to anchor
-                if let anchor = sceneAnchor {
-                    let localPosition = anchor.convert(position: position, from: nil)
+                if let firstResult = results.first {
+                    let position = simd_make_float3(firstResult.worldTransform.columns.3)
 
-                    Task { @MainActor in
+                    // Convert to local space relative to anchor
+                    if let anchor = sceneAnchor {
+                        let localPosition = anchor.convert(position: position, from: nil)
+
                         await addNewModel(at: localPosition)
+
+                        // In continuous placement mode, don't select the placed model
+                        if sessionManager.continuousPlacementMode {
+                            sessionManager.deselectAll()
+                        }
                     }
                 }
             }
@@ -172,20 +229,35 @@ struct ARViewContainer: UIViewRepresentable {
                 // Check if we're starting to drag an entity
                 if let hitEntity = arView.entity(at: location),
                    let modelEntity = findModelEntity(from: hitEntity) {
-                    draggedEntity = modelEntity
-                    dragStartPosition = modelEntity.position
 
                     Task { @MainActor in
                         if let model = findModel(for: modelEntity) {
-                            sessionManager.selectModel(model)
+                            // Check if we're dragging in multi-select mode
+                            if sessionManager.multiSelectMode && !sessionManager.selectedModels.isEmpty {
+                                // If tapped model is not in selection, add it
+                                if !sessionManager.selectedModels.contains(model.id) {
+                                    sessionManager.toggleModelSelection(model)
+                                }
+
+                                // Store all selected models for dragging
+                                draggedModels = sessionManager.getSelectedModels()
+                                dragStartPositions.removeAll()
+                                for dragModel in draggedModels {
+                                    dragStartPositions[dragModel.id] = dragModel.position
+                                }
+                            } else {
+                                // Single model dragging
+                                draggedEntity = modelEntity
+                                dragStartPosition = modelEntity.position
+                                sessionManager.selectModel(model)
+                            }
+
                             sessionManager.isDragging = true
                         }
                     }
                 }
 
             case .changed:
-                guard let draggedEntity = draggedEntity else { return }
-
                 // Raycast to find new position
                 let results = arView.raycast(from: location, allowing: .estimatedPlane, alignment: .horizontal)
 
@@ -196,17 +268,36 @@ struct ARViewContainer: UIViewRepresentable {
                     if let anchor = sceneAnchor {
                         let localPosition = anchor.convert(position: worldPosition, from: nil)
 
-                        // Maintain the Y position (height) from the original placement
-                        var newPosition = localPosition
-                        if let startY = dragStartPosition?.y {
-                            newPosition.y = startY
-                        }
-
-                        draggedEntity.position = newPosition
-
                         Task { @MainActor in
-                            if let model = findModel(for: draggedEntity) {
-                                model.position = newPosition
+                            if !draggedModels.isEmpty {
+                                // Multi-model drag: calculate offset from first model's start position
+                                if let firstModel = draggedModels.first,
+                                   let firstStartPos = dragStartPositions[firstModel.id] {
+                                    var offset = localPosition - firstStartPos
+                                    offset.y = 0 // Keep same height
+
+                                    // Move all selected models
+                                    for dragModel in draggedModels {
+                                        if let startPos = dragStartPositions[dragModel.id] {
+                                            var newPosition = startPos + offset
+                                            newPosition.y = startPos.y // Maintain original height
+                                            dragModel.entity?.position = newPosition
+                                            dragModel.position = newPosition
+                                        }
+                                    }
+                                }
+                            } else if let draggedEntity = draggedEntity {
+                                // Single model drag
+                                var newPosition = localPosition
+                                if let startY = dragStartPosition?.y {
+                                    newPosition.y = startY
+                                }
+
+                                draggedEntity.position = newPosition
+
+                                if let model = findModel(for: draggedEntity) {
+                                    model.position = newPosition
+                                }
                             }
                         }
                     }
@@ -218,6 +309,8 @@ struct ARViewContainer: UIViewRepresentable {
                 }
                 draggedEntity = nil
                 dragStartPosition = nil
+                draggedModels.removeAll()
+                dragStartPositions.removeAll()
 
             default:
                 break
