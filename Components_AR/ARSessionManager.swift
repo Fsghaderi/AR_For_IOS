@@ -34,21 +34,6 @@ class ARSessionManager: ObservableObject {
     /// The anchor entity that holds all placed models
     var sceneAnchor: AnchorEntity?
 
-    // MARK: - Multi-Select Features
-
-    /// Set of selected model IDs for multi-selection
-    @Published var selectedModels: Set<UUID> = []
-
-    /// Whether multi-select mode is enabled
-    @Published var multiSelectMode: Bool = false
-
-    /// Continuous placement mode - place multiple objects rapidly
-    @Published var continuousPlacementMode: Bool = false
-
-    /// Drag-from-UI state
-    @Published var isDraggingFromUI: Bool = false
-    @Published var draggedModelType: ARModelType?
-
     init() {}
 
     /// Add a new model at the specified position
@@ -168,67 +153,5 @@ class ARSessionManager: ObservableObject {
         placedModels.append(newModel)
         selectModel(newModel)
         isLoadingModel = false
-    }
-
-    // MARK: - Multi-Select Methods
-
-    /// Toggle multi-select mode
-    func toggleMultiSelectMode() {
-        multiSelectMode.toggle()
-        if !multiSelectMode {
-            // Clear selections when exiting multi-select mode
-            clearMultiSelection()
-        }
-    }
-
-    /// Toggle selection for a model in multi-select mode
-    func toggleModelSelection(_ model: PlacedARModel) {
-        if selectedModels.contains(model.id) {
-            selectedModels.remove(model.id)
-            model.setHighlighted(false)
-        } else {
-            selectedModels.insert(model.id)
-            model.setHighlighted(true)
-        }
-    }
-
-    /// Select all models
-    func selectAllModels() {
-        selectedModels = Set(placedModels.map { $0.id })
-        for model in placedModels {
-            model.setHighlighted(true)
-        }
-    }
-
-    /// Clear all multi-selections
-    func clearMultiSelection() {
-        for model in placedModels where selectedModels.contains(model.id) {
-            model.setHighlighted(false)
-        }
-        selectedModels.removeAll()
-    }
-
-    /// Delete all selected models
-    func deleteSelectedModels() {
-        let modelsToDelete = placedModels.filter { selectedModels.contains($0.id) }
-        for model in modelsToDelete {
-            removeModel(model)
-        }
-        selectedModels.removeAll()
-    }
-
-    /// Move all selected models by an offset
-    func moveSelectedModels(by offset: SIMD3<Float>) {
-        for modelId in selectedModels {
-            if let model = findModel(by: modelId) {
-                let newPosition = model.position + offset
-                model.updatePosition(newPosition)
-            }
-        }
-    }
-
-    /// Get list of selected models
-    func getSelectedModels() -> [PlacedARModel] {
-        return placedModels.filter { selectedModels.contains($0.id) }
     }
 }
