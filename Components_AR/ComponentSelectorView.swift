@@ -181,47 +181,49 @@ struct ModelTypeSelectorView: View {
     @State private var longPressedModel: ARModelType?
 
     var body: some View {
-        HStack(spacing: 12) {
-            ForEach(ARModelType.allCases) { modelType in
-                Button(action: {
-                    sessionManager.selectedModelType = modelType
-                }) {
-                    VStack {
-                        Image(systemName: modelType.iconName)
-                            .font(.system(size: 24))
-                        Text(modelType.displayName)
-                            .font(.caption2)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(ARModelType.allCases) { modelType in
+                    Button(action: {
+                        sessionManager.selectedModelType = modelType
+                    }) {
+                        VStack {
+                            Image(systemName: modelType.iconName)
+                                .font(.system(size: 24))
+                            Text(modelType.displayName)
+                                .font(.caption2)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                        .foregroundColor(.white)
+                        .frame(width: 80, height: 60)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(sessionManager.selectedModelType == modelType
+                                    ? Color.orange.opacity(0.8)
+                                    : Color.gray.opacity(0.6))
+                        )
                     }
-                    .foregroundColor(.white)
-                    .frame(width: 80, height: 60)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(sessionManager.selectedModelType == modelType
-                                ? Color.orange.opacity(0.8)
-                                : Color.gray.opacity(0.6))
+                    .scaleEffect(longPressedModel == modelType ? 1.1 : 1.0)
+                    .animation(.spring(response: 0.3), value: longPressedModel)
+                    .simultaneousGesture(
+                        LongPressGesture(minimumDuration: 0.5)
+                            .onEnded { _ in
+                                longPressedModel = modelType
+                                sessionManager.selectedModelType = modelType
+                                sessionManager.isDraggingFromUI = true
+                                sessionManager.draggedModelType = modelType
+
+                                // Provide haptic feedback
+                                let generator = UIImpactFeedbackGenerator(style: .medium)
+                                generator.impactOccurred()
+                            }
                     )
                 }
-                .scaleEffect(longPressedModel == modelType ? 1.1 : 1.0)
-                .animation(.spring(response: 0.3), value: longPressedModel)
-                .simultaneousGesture(
-                    LongPressGesture(minimumDuration: 0.5)
-                        .onEnded { _ in
-                            longPressedModel = modelType
-                            sessionManager.selectedModelType = modelType
-                            sessionManager.isDraggingFromUI = true
-                            sessionManager.draggedModelType = modelType
-
-                            // Provide haptic feedback
-                            let generator = UIImpactFeedbackGenerator(style: .medium)
-                            generator.impactOccurred()
-                        }
-                )
             }
+            .padding(.horizontal)
+            .padding(.vertical, 12)
         }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: 20)
                 .fill(Color.black.opacity(0.6))
@@ -238,6 +240,7 @@ struct ModelTypeSelectorView: View {
 struct TopToolbarView: View {
     @ObservedObject var sessionManager: ARSessionManager
     @State private var showClearAlert = false
+    @State private var showQRCode = false
 
     var body: some View {
         HStack {
@@ -260,6 +263,23 @@ struct TopToolbarView: View {
             )
 
             Spacer()
+
+            // QR Code button
+            Button(action: {
+                showQRCode = true
+            }) {
+                Image(systemName: "qrcode")
+                    .font(.system(size: 24))
+                    .foregroundColor(.white)
+                    .frame(width: 40, height: 40)
+                    .background(
+                        Circle()
+                            .fill(Color.blue.opacity(0.8))
+                    )
+            }
+            .sheet(isPresented: $showQRCode) {
+                QRCodeView()
+            }
 
             // Clear all button
             Button(action: {

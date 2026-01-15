@@ -15,6 +15,11 @@ enum ARModelType: String, CaseIterable, Identifiable {
     case logFort = "LogFort"
     case logMash = "LogMash"
     case stumpvilleHouse = "StumpvilleHouse"
+    case table = "Table"
+    case chair = "Chair"
+    case bed = "Bed"
+    case bookshelf = "Bookshelf"
+    case lamp = "Lamp"
 
     var id: String { rawValue }
 
@@ -24,6 +29,11 @@ enum ARModelType: String, CaseIterable, Identifiable {
         case .logFort: return "Log Fort"
         case .logMash: return "Log Mash"
         case .stumpvilleHouse: return "Stumpville House"
+        case .table: return "Table"
+        case .chair: return "Chair"
+        case .bed: return "Bed"
+        case .bookshelf: return "Bookshelf"
+        case .lamp: return "Lamp"
         }
     }
 
@@ -33,6 +43,11 @@ enum ARModelType: String, CaseIterable, Identifiable {
         case .logFort: return "building.fill"
         case .logMash: return "house.lodge.fill"
         case .stumpvilleHouse: return "house.fill"
+        case .table: return "table.furniture.fill"
+        case .chair: return "chair.fill"
+        case .bed: return "bed.double.fill"
+        case .bookshelf: return "books.vertical.fill"
+        case .lamp: return "lamp.desk.fill"
         }
     }
 
@@ -195,6 +210,211 @@ enum ARModelType: String, CaseIterable, Identifiable {
             entity.addChild(roof)
             entity.addChild(door)
             entity.addChild(window)
+
+        case .table:
+            // Create a table with legs and top
+            let woodMaterial = SimpleMaterial(color: .init(red: 0.65, green: 0.45, blue: 0.25, alpha: 1.0), roughness: 0.7, isMetallic: false)
+
+            // Table top
+            let tableTop = ModelEntity(
+                mesh: .generateBox(size: [0.2, 0.02, 0.12]),
+                materials: [woodMaterial]
+            )
+            tableTop.position = [0, 0.08, 0]
+
+            // Table legs (4 corners)
+            let legHeight: Float = 0.08
+            let legSize: Float = 0.015
+            let legPositions: [SIMD3<Float>] = [
+                [-0.09, legHeight/2, -0.055],
+                [0.09, legHeight/2, -0.055],
+                [-0.09, legHeight/2, 0.055],
+                [0.09, legHeight/2, 0.055]
+            ]
+
+            for pos in legPositions {
+                let leg = ModelEntity(
+                    mesh: .generateBox(size: [legSize, legHeight, legSize]),
+                    materials: [woodMaterial]
+                )
+                leg.position = pos
+                entity.addChild(leg)
+            }
+
+            entity.addChild(tableTop)
+
+        case .chair:
+            // Create a simple chair
+            let woodMaterial = SimpleMaterial(color: .init(red: 0.55, green: 0.35, blue: 0.2, alpha: 1.0), roughness: 0.8, isMetallic: false)
+
+            // Seat
+            let seat = ModelEntity(
+                mesh: .generateBox(size: [0.08, 0.02, 0.08]),
+                materials: [woodMaterial]
+            )
+            seat.position = [0, 0.05, 0]
+
+            // Backrest
+            let backrest = ModelEntity(
+                mesh: .generateBox(size: [0.08, 0.08, 0.015]),
+                materials: [woodMaterial]
+            )
+            backrest.position = [0, 0.09, -0.0375]
+
+            // Legs (4 corners)
+            let legHeight: Float = 0.05
+            let legSize: Float = 0.012
+            let legPositions: [SIMD3<Float>] = [
+                [-0.035, legHeight/2, -0.035],
+                [0.035, legHeight/2, -0.035],
+                [-0.035, legHeight/2, 0.035],
+                [0.035, legHeight/2, 0.035]
+            ]
+
+            for pos in legPositions {
+                let leg = ModelEntity(
+                    mesh: .generateBox(size: [legSize, legHeight, legSize]),
+                    materials: [woodMaterial]
+                )
+                leg.position = pos
+                entity.addChild(leg)
+            }
+
+            entity.addChild(seat)
+            entity.addChild(backrest)
+
+        case .bed:
+            // Create a bed
+            let mattressMaterial = SimpleMaterial(color: .init(red: 0.9, green: 0.9, blue: 0.95, alpha: 1.0), roughness: 0.6, isMetallic: false)
+            let frameMaterial = SimpleMaterial(color: .init(red: 0.5, green: 0.3, blue: 0.2, alpha: 1.0), roughness: 0.8, isMetallic: false)
+
+            // Mattress
+            let mattress = ModelEntity(
+                mesh: .generateBox(size: [0.15, 0.03, 0.22]),
+                materials: [mattressMaterial]
+            )
+            mattress.position = [0, 0.055, 0]
+
+            // Bed frame
+            let frame = ModelEntity(
+                mesh: .generateBox(size: [0.16, 0.025, 0.23]),
+                materials: [frameMaterial]
+            )
+            frame.position = [0, 0.03, 0]
+
+            // Headboard
+            let headboard = ModelEntity(
+                mesh: .generateBox(size: [0.16, 0.08, 0.02]),
+                materials: [frameMaterial]
+            )
+            headboard.position = [0, 0.08, -0.115]
+
+            // Legs
+            let legHeight: Float = 0.04
+            let legSize: Float = 0.015
+            let legPositions: [SIMD3<Float>] = [
+                [-0.07, legHeight/2, -0.105],
+                [0.07, legHeight/2, -0.105],
+                [-0.07, legHeight/2, 0.105],
+                [0.07, legHeight/2, 0.105]
+            ]
+
+            for pos in legPositions {
+                let leg = ModelEntity(
+                    mesh: .generateBox(size: [legSize, legHeight, legSize]),
+                    materials: [frameMaterial]
+                )
+                leg.position = pos
+                entity.addChild(leg)
+            }
+
+            entity.addChild(frame)
+            entity.addChild(mattress)
+            entity.addChild(headboard)
+
+        case .bookshelf:
+            // Create a bookshelf with shelves
+            let shelfMaterial = SimpleMaterial(color: .init(red: 0.6, green: 0.4, blue: 0.25, alpha: 1.0), roughness: 0.7, isMetallic: false)
+
+            // Back panel
+            let back = ModelEntity(
+                mesh: .generateBox(size: [0.12, 0.15, 0.01]),
+                materials: [shelfMaterial]
+            )
+            back.position = [0, 0.075, 0.025]
+
+            // Sides
+            let sideWidth: Float = 0.01
+            let leftSide = ModelEntity(
+                mesh: .generateBox(size: [sideWidth, 0.15, 0.06]),
+                materials: [shelfMaterial]
+            )
+            leftSide.position = [-0.055, 0.075, 0]
+
+            let rightSide = ModelEntity(
+                mesh: .generateBox(size: [sideWidth, 0.15, 0.06]),
+                materials: [shelfMaterial]
+            )
+            rightSide.position = [0.055, 0.075, 0]
+
+            // Shelves (4 shelves)
+            let shelfThickness: Float = 0.01
+            let shelfHeights: [Float] = [0.0, 0.05, 0.1, 0.15]
+
+            for height in shelfHeights {
+                let shelf = ModelEntity(
+                    mesh: .generateBox(size: [0.11, shelfThickness, 0.06]),
+                    materials: [shelfMaterial]
+                )
+                shelf.position = [0, height, 0]
+                entity.addChild(shelf)
+            }
+
+            entity.addChild(back)
+            entity.addChild(leftSide)
+            entity.addChild(rightSide)
+
+        case .lamp:
+            // Create a desk lamp
+            let baseMaterial = SimpleMaterial(color: .init(red: 0.3, green: 0.3, blue: 0.3, alpha: 1.0), roughness: 0.3, isMetallic: true)
+            let shadeMaterial = SimpleMaterial(color: .init(red: 0.9, green: 0.85, blue: 0.7, alpha: 1.0), roughness: 0.5, isMetallic: false)
+
+            // Base
+            let base = ModelEntity(
+                mesh: .generateBox(size: [0.04, 0.01, 0.04], cornerRadius: 0.005),
+                materials: [baseMaterial]
+            )
+            base.position = [0, 0.005, 0]
+
+            // Pole
+            let pole = ModelEntity(
+                mesh: .generateBox(size: [0.008, 0.08, 0.008]),
+                materials: [baseMaterial]
+            )
+            pole.position = [0, 0.05, 0]
+
+            // Lamp shade (cone-like shape using box)
+            let shade = ModelEntity(
+                mesh: .generateBox(size: [0.04, 0.03, 0.04], cornerRadius: 0.005),
+                materials: [shadeMaterial]
+            )
+            shade.position = [0, 0.095, 0]
+
+            // Light bulb (small glowing sphere)
+            var lightMaterial = SimpleMaterial(color: .init(red: 1.0, green: 0.95, blue: 0.8, alpha: 1.0), roughness: 0.1, isMetallic: false)
+            lightMaterial.emissiveColor = .init(color: .init(red: 1.0, green: 0.9, blue: 0.6, alpha: 1.0))
+            lightMaterial.emissiveIntensity = 0.8
+
+            let bulb = ModelEntity(
+                mesh: .generateBox(size: [0.015, 0.015, 0.015], cornerRadius: 0.0075),
+                materials: [lightMaterial]
+            )
+            bulb.position = [0, 0.08, 0]
+
+            entity.addChild(base)
+            entity.addChild(pole)
+            entity.addChild(shade)
+            entity.addChild(bulb)
         }
 
         entity.generateCollisionShapes(recursive: true)
