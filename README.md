@@ -8,19 +8,11 @@ Point your iPhone at a surface, tap to place models. Drag them around, scale the
 
 ## The models
 
-### Buildings
 - **Log Fort** - A fort with walls and corner towers
 - **Log Mash** - A shelter with pillars and a roof
 - **Stumpville House** - A house with a door and window
 
-### Furniture
-- **Table** - Wooden table with four legs
-- **Chair** - Simple chair with backrest
-- **Bed** - Full bed with mattress, frame, and headboard
-- **Bookshelf** - Multi-shelf bookcase
-- **Lamp** - Desk lamp with glowing bulb
-
-All models are procedurally generated - no external files needed!
+Currently these 3 models are procedurally generated. You can easily add your own .usdz models (see below)!
 
 ## Running it
 
@@ -64,7 +56,7 @@ AR doesn't work great in the simulator, use a real device.
 - Tap on AR surface to place that specific model
 
 ### Model Selection
-Scroll horizontally through 8 different models at the bottom of the screen. Long-press any model to quickly place it.
+Switch between models using the buttons at the bottom of the screen. Long-press any model button to quickly place it.
 
 ### QR Code Sharing
 - Tap the QR code icon (top-right) to share the app
@@ -75,28 +67,76 @@ Scroll horizontally through 8 different models at the bottom of the screen. Long
 
 SwiftUI + RealityKit + ARKit
 
-## Adding More Models
+## Adding Your Own .usdz Models
 
-To add your own models, edit `ARComponent.swift`:
+Follow these steps to add your own 3D furniture models:
 
-1. Add a new case to `ARModelType` enum
-2. Add display name and SF Symbol icon
-3. Implement procedural generation in `createProceduralModel()`
+### Step 1: Prepare Your .usdz Files
+- Export or download your 3D models in `.usdz` format
+- Name them clearly (e.g., `Chair.usdz`, `Table.usdz`)
 
-Example:
+### Step 2: Add Files to Xcode
+1. Open your project in Xcode
+2. In the Project Navigator (left sidebar), find the `Components_AR` folder
+3. Right-click on `Components_AR` → "Add Files to Components_AR..."
+4. Select your `.usdz` files
+5. ✅ Make sure "Copy items if needed" is checked
+6. ✅ Make sure "Components_AR" target is checked
+7. Click "Add"
+
+### Step 3: Update ARComponent.swift
+
 ```swift
-case myModel = "MyModel"
+// 1. Add your model to the enum (around line 15)
+enum ARModelType: String, CaseIterable, Identifiable {
+    case logFort = "LogFort"
+    case logMash = "LogMash"
+    case stumpvilleHouse = "StumpvilleHouse"
+    case chair = "Chair"  // Add this
+}
 
-// In displayName:
-case .myModel: return "My Model"
+// 2. Add display name (around line 22)
+var displayName: String {
+    switch self {
+    case .logFort: return "Log Fort"
+    case .logMash: return "Log Mash"
+    case .stumpvilleHouse: return "Stumpville House"
+    case .chair: return "Chair"  // Add this
+    }
+}
 
-// In iconName:
-case .myModel: return "cube.fill"
+// 3. Add icon from SF Symbols (around line 31)
+var iconName: String {
+    switch self {
+    case .logFort: return "building.fill"
+    case .logMash: return "house.lodge.fill"
+    case .stumpvilleHouse: return "house.fill"
+    case .chair: return "chair.fill"  // Add this
+    }
+}
 
-// In createProceduralModel():
-case .myModel:
-    // Create your 3D model using RealityKit primitives
-    let material = SimpleMaterial(color: .red, roughness: 0.5, isMetallic: false)
-    let box = ModelEntity(mesh: .generateBox(size: [0.1, 0.1, 0.1]), materials: [material])
-    entity.addChild(box)
+// 4. Update fileName to return .usdz (around line 40)
+var fileName: String {
+    return rawValue + ".usdz"  // Change from .usdc to .usdz
+}
+
+// 5. Replace loadModel() function (around line 44)
+func loadModel() async -> ModelEntity? {
+    // Try to load from .usdz file first
+    do {
+        let entity = try await ModelEntity(named: fileName)
+        return entity
+    } catch {
+        print("Failed to load \(fileName): \(error)")
+        // Fall back to procedural model
+        return createProceduralModel()
+    }
+}
 ```
+
+### Step 4: Test Your Model
+1. Build and run the app
+2. Your new model should appear in the scrollable list at the bottom
+3. Tap to select, then tap AR surface to place
+
+That's it! Your .usdz model is now in the app with all drag-and-drop features working.
