@@ -278,6 +278,65 @@ class PlacedARModel: Identifiable, ObservableObject {
     /// Highlight or unhighlight the entity when selected
     func setHighlighted(_ highlighted: Bool) {
         isSelected = highlighted
-        // Visual feedback could be added here (e.g., outline shader)
+
+        guard let entity = entity else { return }
+
+        // Add visual feedback with emission material
+        if highlighted {
+            // Add a glowing highlight effect
+            addHighlightEffect(to: entity)
+        } else {
+            // Remove highlight effect
+            removeHighlightEffect(from: entity)
+        }
+    }
+
+    /// Add highlight effect to entity and all children
+    private func addHighlightEffect(to entity: Entity) {
+        if let modelEntity = entity as? ModelEntity {
+            // Store original materials if not already stored
+            if modelEntity.model?.materials.isEmpty == false {
+                // Add emission to existing materials
+                var newMaterials: [Material] = []
+                for material in modelEntity.model?.materials ?? [] {
+                    if var simple = material as? SimpleMaterial {
+                        simple.emissiveColor = .init(color: .init(red: 0.3, green: 0.7, blue: 1.0, alpha: 1.0))
+                        simple.emissiveIntensity = 0.5
+                        newMaterials.append(simple)
+                    } else {
+                        newMaterials.append(material)
+                    }
+                }
+                modelEntity.model?.materials = newMaterials
+            }
+        }
+
+        // Recursively highlight children
+        for child in entity.children {
+            addHighlightEffect(to: child)
+        }
+    }
+
+    /// Remove highlight effect from entity and all children
+    private func removeHighlightEffect(from entity: Entity) {
+        if let modelEntity = entity as? ModelEntity {
+            // Remove emission from materials
+            var newMaterials: [Material] = []
+            for material in modelEntity.model?.materials ?? [] {
+                if var simple = material as? SimpleMaterial {
+                    simple.emissiveColor = .init(color: .black, alpha: 0.0)
+                    simple.emissiveIntensity = 0
+                    newMaterials.append(simple)
+                } else {
+                    newMaterials.append(material)
+                }
+            }
+            modelEntity.model?.materials = newMaterials
+        }
+
+        // Recursively remove highlight from children
+        for child in entity.children {
+            removeHighlightEffect(from: child)
+        }
     }
 }
